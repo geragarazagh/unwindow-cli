@@ -2,9 +2,9 @@
 
 # Unwindow CLI
 
-Window hider for Mac, with no window. A shortcut, or a modifier-click on any window’s minimize button, hides every window on every Space, full screen included, and leaves the bare desktop. Set once in a terminal; updates install themselves.
+Unwindow without its window: a window hider for Mac, set from the command line by a person or an AI agent. A shortcut, or a modifier-click on any window’s minimize button, hides every window on every Space, full screen included, and leaves the bare desktop.
 
-Apple silicon. The same app with a settings window: [Unwindow](https://github.com/geragarazagh/unwindow).
+Apple silicon.
 
 ## Install
 
@@ -14,4 +14,23 @@ unwindow-cli start
 unwindow-cli login on
 ```
 
-`unwindow-cli --help` lists every command.
+Or download [`Unwindow.dmg`](https://github.com/geragarazagh/unwindow-cli/releases/latest/download/Unwindow.dmg).
+
+For the yellow button and full-screen windows, turn Unwindow on in System Settings > Privacy & Security > Accessibility.
+
+## Commands
+
+```text
+Usage: unwindow-cli status [--json]           prints version, running state, shortcut, yellow-button
+                                          modifiers, Accessibility and Open at Login
+       unwindow-cli shortcut [KEYS]           prints or sets the shortcut, e.g. ⌃⌥Esc, ctrl+opt+esc, cmd+shift+F5
+       unwindow-cli yellow-button [MODS|off]  prints or sets the keys to hold while clicking any window's
+                                          yellow button: ⌃⇧ (default), ⌃⌘, ⇧⌘, ⌃⇧⌘, ⌃, ⇧, ⌘, ⌃⌥, ⌥⇧, ⌥⌘
+       unwindow-cli clear [--json]            hides every app now, as the shortcut does, and prints what it did
+       unwindow-cli login on|off              turns Open at Login on or off
+       unwindow-cli start | stop              starts Unwindow in the background / quits it
+       unwindow-cli update                    checks for an update now and installs it silently
+       unwindow-cli --version | --help
+```
+
+The same app with its window: [Unwindow](https://github.com/geragarazagh/unwindow).
