@@ -46,14 +46,41 @@ let wmStateReply = Notification.Name("com.geragaraza.unwindow.cli.state.reply")
 private let clickChoices: [Int] = [controlKey | shiftKey, controlKey | cmdKey, shiftKey | cmdKey, controlKey | shiftKey | cmdKey,
                                    controlKey, shiftKey, cmdKey, controlKey | optionKey, optionKey | shiftKey, optionKey | cmdKey]
 
-// Open at Login is a launchd agent (Contents/Library/LaunchAgents in the bundle) that passes --login. The agent's copy
-// only starts the app through `open` and exits, because launchd kills what it started when the agent is unregistered,
-// and `login off` would take the running app down with it.
-func startInBackgroundIfAtLogin() {
-    // Exactly what the LaunchAgent passes: `unwindow-cli clear --login` must not start the app instead.
-    guard Array(CommandLine.arguments.dropFirst()) == ["--login"] else { return }
-    if !wmRunning() { wmOpen() }
-    exit(0)
+// Open at Login is a launchd agent (Contents/Library/LaunchAgents/<id>.login.plist in the bundle) that runs this binary
+// with --background and KeepAlive {Crashed = true}, Apple's standard way to keep a background app alive: launchd starts it
+// again within seconds after a crash (SIGSEGV, SIGBUS, SIGILL, SIGABRT, SIGTRAP), and only then; a clean quit (`stop`,
+// Sparkle's install), a Force Quit (SIGKILL) and a logout's SIGTERM leave it down (measured on HoldQ 2026-12-09; the
+// pattern: HHM dev/apps.md, «CLI editions»). launchd watches only what it started itself, so while the job is registered
+// the running copy must be the job's own:
+// - a copy started any other way (`open`, a double-click, Sparkle's relaunch after an update) asks launchd to start the
+//   job and exits; `launchctl kickstart` without -k does nothing when the job already runs, so there is one copy either way;
+// - the job's copy quits any other copy still running (an unwatched one started before `login on`).
+private var wmJobLabel: String { "\(wmID).login" }
+var wmIsJob: Bool { ProcessInfo.processInfo.environment["XPC_SERVICE_NAME"] == wmJobLabel }
+
+// Asks launchd to start the login job (with restart: stop the running copy first and start it again); false when the
+// job is not loaded (Open at Login off, waiting for approval, or launchd refused it), and the caller then runs or starts
+// an unwatched copy, as with Open at Login off.
+@discardableResult func wmKickstart(restart: Bool = false) -> Bool {
+    let p = Process()
+    p.executableURL = URL(fileURLWithPath: "/bin/launchctl")
+    p.arguments = ["kickstart"] + (restart ? ["-k"] : []) + ["gui/\(getuid())/\(wmJobLabel)"]
+    p.standardOutput = FileHandle.nullDevice
+    p.standardError = FileHandle.nullDevice
+    do { try p.run() } catch { return false }
+    p.waitUntilExit()
+    return p.terminationStatus == 0
+}
+
+// Called when the binary runs as the app (no command): settles which copy runs, as above.
+@MainActor func joinLoginJob() {
+    if wmIsJob {
+        let others = wmOthers()
+        others.forEach { $0.terminate() }
+        if !wmWait(5, { others.allSatisfy(\.isTerminated) }) { others.forEach { $0.forceTerminate() } }
+    } else if wmLogin.status == .enabled, wmKickstart() {
+        exit(0)
+    }
 }
 
 // True when the app was started as an app (Finder, Dock, launchd), not from a terminal or a script.
@@ -213,9 +240,25 @@ private let accessibilityHint = "The yellow button needs Accessibility: System S
                 if wmLogin.status == .requiresApproval {
                     wmFail("Open at Login waits for approval: System Settings > General > Login Items & Extensions, turn Unwindow on.")
                 }
+                // The job starts its own copy at once (RunAtLoad). A copy already running is quit first so the two never
+                // overlap: after an overlap LaunchServices answered every later `open` with error -600 (measured on
+                // HoldQ 2026-12-09). Already on: nothing is quit, the job's copy is the running one.
+                if wmLogin.status != .enabled && wmRunning() {
+                    wmOthers().forEach { $0.terminate() }
+                    guard wmWait(10, { !wmRunning() }) else { wmFail("\("Unwindow") did not quit; Open at Login left off.") }
+                }
                 try wmLogin.register()
             } else if wmLogin.status != .notRegistered {
+                // Removing the job makes launchd kill the copy it runs at once, by signal, with no quit path (measured on
+                // HoldQ 2026-12-09). Open at Login off asks for no quit, so a running copy is quit cleanly first, as
+                // `stop` does, and started again after, unwatched as any start with Open at Login off.
+                let wasRunning = wmRunning()
+                if wasRunning {
+                    wmOthers().forEach { $0.terminate() }
+                    guard wmWait(10, { !wmRunning() }) else { wmFail("\("Unwindow") did not quit; Open at Login left on.") }
+                }
                 try wmLogin.unregister()
+                if wasRunning { wmOpen() }
             }
         } catch {
             wmFail("Open at Login could not be turned \(on ? "on" : "off"): \(error.localizedDescription)")
@@ -225,7 +268,7 @@ private let accessibilityHint = "The yellow button needs Accessibility: System S
         print("openAtLogin: \(on ? "yes" : "no")"); exit(0)
     case "start":
         guard tail.isEmpty else { wmFail(usage) }
-        if !wmRunning() { wmOpen() }
+        if !wmRunning() && !(wmLogin.status == .enabled && wmKickstart()) { wmOpen() }
         guard wmWait(10, wmRunning) else { wmFail("Unwindow did not start.") }
         print("running: yes"); exit(0)
     case "stop":

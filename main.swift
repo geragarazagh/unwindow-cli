@@ -429,10 +429,10 @@ enum FullScreen {
     }
 }
 
-startInBackgroundIfAtLogin()
 
 let args = CommandLine.arguments
 _ = MainActor.assumeIsolated { runUnwindowCLI(args) }
+MainActor.assumeIsolated { joinLoginJob() }
 
 MainActor.assumeIsolated {
     let app = NSApplication.shared

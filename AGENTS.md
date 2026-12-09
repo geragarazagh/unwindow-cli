@@ -18,8 +18,7 @@ goes into both. Plain Swift + AppKit + Carbon `RegisterEventHotKey`. No Xcode pr
 - `yellow.swift` — the yellow-button click: an active `CGEventTap` on the mouse on its own thread, Accessibility
   hit-testing for `AXMinimizeButton`, the click swallowed; the modifiers in UserDefaults `clickMods` (0 = off).
 - `cli.swift` — `unwindow-cli` (`status [--json]`, `shortcut [KEYS]`, `yellow-button [MODS|off]`, `clear [--json]`,
-  `login on|off`, `start`, `stop`, `update`, `--version`, `--help`); the `--login` launch-agent trampoline (`open -g`
-  and exit). A setting is written to the app's defaults, then the running app is asked to read them again and answers
+  `login on|off`, `start`, `stop`, `update`, `--version`, `--help`); Open at Login as a launchd job running the app with `KeepAlive {Crashed}` (restarted after a crash, not after a clean quit) and `joinLoginJob()`, which keeps the running copy the job's own (any other launch kickstarts the job and exits; `login on`/`off` quit the running copy cleanly first, since unregistering kills the job's copy by signal). A setting is written to the app's defaults, then the running app is asked to read them again and answers
   whether the shortcut registered and whether it has Accessibility.
 - `updates.swift` — Sparkle 2.10.1 with a user driver that shows nothing: automatic download, installed at once through
   `updater(_:willInstallUpdateOnQuit:immediateInstallationBlock:)`; `unwindow-cli update` asks the running app over a
