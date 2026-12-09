@@ -1,0 +1,7 @@
+.DS_Store
+Unwindow.app
+vendor/Sparkle.framework
+*.dmg
+.release
+appcast.xml
+__pycache__/
