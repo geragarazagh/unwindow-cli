@@ -22,7 +22,7 @@ goes into both. Plain Swift + AppKit + Carbon `RegisterEventHotKey`. No Xcode pr
   whether the shortcut registered and whether it has Accessibility.
 - `updates.swift` — Sparkle 2.10.1 with a user driver that shows nothing: automatic download, installed at once through
   `updater(_:willInstallUpdateOnQuit:immediateInstallationBlock:)`; `unwindow-cli update` asks the running app over a
-  distributed notification and prints its replies.
+  distributed notification (with an id; requests without one are ignored, replies carry it) and prints its replies.
 - `icon/` — the icon pictures (light.png, dark.png) and `icon/src/`, which draws them (the windowed repo's, unchanged).
 
 ## Build
