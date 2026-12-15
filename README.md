@@ -2,7 +2,7 @@
 
 # Unwindow CLI
 
-Unwindow without its window: a window hider for Mac, set from the command line by a person or an agent. A shortcut, or a modifier-click on any window’s minimize button, hides every window on every Space, full screen included, and leaves the bare desktop.
+Window hider for Mac without a window, set from the command line by a person or an agent: a shortcut or a modifier-click on a minimize button hides every window on every Space, full screen included.
 
 Apple silicon.
 
