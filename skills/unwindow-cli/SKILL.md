@@ -29,13 +29,13 @@ The yellow-button click, full-screen windows and Finder's Minimize All need Acce
 
 ## Commands
 
-- `unwindow-cli status [--json]`: version, running, shortcut, yellow-button modifiers, Accessibility (`null`/unknown when not running), Open at Login.
+- `unwindow-cli status [--json]`: version, running, shortcut, yellow-button modifiers, Accessibility (`null`/unknown when Unwindow is not running or did not answer), Open at Login.
 - `unwindow-cli shortcut [KEYS]`: prints or sets the shortcut. `⌃⌥Esc`, `ctrl+opt+esc`, `cmd+shift+k`, `F5`; it needs ⌘, ⌥ or ⌃ (F-keys alone are fine) and may not be one of macOS's own.
 - `unwindow-cli yellow-button [MODS|off]`: prints or sets the keys held while clicking a yellow button: `⌃⇧` (default), `⌃⌘`, `⇧⌘`, `⌃⇧⌘`, `⌃`, `⇧`, `⌘`, `⌃⌥`, `⌥⇧`, `⌥⌘` (words work too: `ctrl+shift`), or `off`.
-- `unwindow-cli clear [--json]`: hides every app now, as one press does (hides the user's windows: only when asked). It runs in the calling process, so full-screen windows are taken out only if the terminal has Accessibility; exit 0 when nothing is left.
-- `unwindow-cli login on|off`: Open at Login. If macOS asks for approval, the user turns Unwindow on in System Settings > General > Login Items & Extensions.
+- `unwindow-cli clear [--json]`: hides every app now, as one press does (hides the user's windows: only when asked). It runs in the calling process, so full-screen windows are taken out only if the terminal has Accessibility. Exit 0 when nothing is left, else 1; with `--json` always 0, so read `windowsLeft` and `fullScreenWindowsLeft`.
+- `unwindow-cli login on|off`: Open at Login. Run `login on` again after `brew upgrade --greedy`, which moves the app. If macOS asks for approval, the user turns Unwindow on in System Settings > General > Login Items & Extensions.
 - `unwindow-cli start` / `unwindow-cli stop`: start in the background / quit.
-- `unwindow-cli update`: check for an update now; a found one installs and Unwindow restarts by itself. It also checks daily on its own.
+- `unwindow-cli update`: check for an update now (Unwindow must be running, else exit 1); a found one installs and Unwindow restarts by itself. It also checks daily on its own.
 - `unwindow-cli --version`, `--help`. Unknown flags exit 1.
 
 ## Customizing & rebuilding from source
