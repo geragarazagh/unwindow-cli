@@ -432,6 +432,8 @@ enum FullScreen {
 }
 
 
+if CommandLine.arguments.dropFirst() == ["--has-access"] { exit(AXIsProcessTrusted() ? 0 : 1) }   // yellow.swift, seeGrant
+
 let args = CommandLine.arguments
 _ = MainActor.assumeIsolated { runUnwindowCLI(args) }
 MainActor.assumeIsolated { joinLoginJob() }
