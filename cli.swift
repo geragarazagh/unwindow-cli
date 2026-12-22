@@ -310,8 +310,11 @@ private let accessibilityHint = "The yellow button needs Accessibility: System S
         // There is no window to show them: the keys to press, and what is still missing.
         print("shortcut: \(shortcutTitle(loadShortcut(from: wmDefaults)))")
         if let a = wmAsk("state") {
-            if a["hotKey"] != true { FileHandle.standardError.write(Data("The shortcut can’t be used: set another with \(unwindowCliName) shortcut KEYS.\n".utf8)) }
-            if a["accessibility"] != true { FileHandle.standardError.write(Data((accessibilityHint + "\n").utf8)) }
+            if a["accessibility"] != true {
+                let hint = YellowButton.loadMods(from: wmDefaults) == 0 ? accessibilityHint.replacingOccurrences(of: "The yellow button needs", with: "Full-screen windows need") : accessibilityHint
+                FileHandle.standardError.write(Data((hint + "\n").utf8))
+            }
+            if a["hotKey"] != true { wmFail("The shortcut can’t be used: set another with \(unwindowCliName) shortcut KEYS.") }
         }
         exit(0)
     case "stop":
