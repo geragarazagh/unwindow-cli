@@ -451,6 +451,9 @@ enum FullScreen {
         DistributedNotificationCenter.default().postNotificationName(wmStateReply, object: nil, userInfo: reply, deliverImmediately: true)
     }
 
+    // It has no window: in front, it would only take the keys away from the app being typed in.
+    func applicationDidBecomeActive(_ n: Notification) { NSApp.hide(nil) }
+
     func applicationDidFinishLaunching(_ n: Notification) {
         let y = YellowButton.shared
         y.action = { [weak self] in self?.press() }
