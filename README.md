@@ -14,7 +14,7 @@ unwindow-cli start
 unwindow-cli login on
 ```
 
-Or download [`Unwindow.dmg`](https://github.com/geragarazagh/unwindow-cli/releases/latest/download/Unwindow.dmg).
+Or download [`Unwindow.dmg`](https://github.com/geragarazagh/unwindow-cli/releases/latest/download/Unwindow.dmg); the command is then `/Applications/Unwindow.app/Contents/MacOS/Unwindow`.
 
 For the yellow button and full-screen windows, turn Unwindow on in System Settings > Privacy & Security > Accessibility.
 
