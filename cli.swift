@@ -123,11 +123,11 @@ private func wmFail(_ s: String) -> Never {
     exit(1)
 }
 
-private func wmJSON(_ obj: Any) -> Never {
+private func wmJSON(_ obj: Any, exit code: Int32 = 0) -> Never {
     guard let data = try? JSONSerialization.data(withJSONObject: obj, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]),
           let text = String(data: data, encoding: .utf8) else { wmFail("Could not encode JSON.") }
     print(text)
-    exit(0)
+    Foundation.exit(code)
 }
 
 private func wmOthers() -> [NSRunningApplication] {
@@ -235,13 +235,19 @@ private let accessibilityHint = "The yellow button needs Accessibility: System S
         let old = (d.object(forKey: "key"), d.object(forKey: "mods"))
         d.set(new.key, forKey: "key")   // nosemgrep (a shortcut key code in the app's own defaults, not a secret)
         d.set(new.mods, forKey: "mods")
-        if let a = wmAsk("reload"), a["hotKey"] != true {
+        let answer = wmAsk("reload")
+        if let a = answer, a["hotKey"] != true {
             // The window kept the old shortcut when the new one could not be registered; so does the command.
             d.set(old.0, forKey: "key"); d.set(old.1, forKey: "mods")
             _ = wmAsk("reload")
             wmFail("\(shortcutTitle(new)): This shortcut can’t be used.")
         }
-        print("shortcut: \(shortcutTitle(new))"); exit(0)
+        print("shortcut: \(shortcutTitle(new))")
+        if answer == nil {
+            FileHandle.standardError.write(Data((wmRunning() ? "Saved, but Unwindow did not answer: \(unwindowCliName) stop, then start.\n"
+                                                 : "Saved; Unwindow is not running: \(unwindowCliName) start\n").utf8))
+        }
+        exit(0)
     case "yellow-button":
         guard tail.count <= 1 else { wmFail(usage) }
         let d = wmDefaults
@@ -300,7 +306,14 @@ private let accessibilityHint = "The yellow button needs Accessibility: System S
         guard tail.isEmpty else { wmFail(usage) }
         if !wmRunning() && !(wmLogin.status == .enabled && wmKickstart()) { wmOpen() }
         guard wmWait(10, wmRunning) else { wmFail("Unwindow did not start.") }
-        print("running: yes"); exit(0)
+        print("running: yes")
+        // There is no window to show them: the keys to press, and what is still missing.
+        print("shortcut: \(shortcutTitle(loadShortcut(from: wmDefaults)))")
+        if let a = wmAsk("state") {
+            if a["hotKey"] != true { FileHandle.standardError.write(Data("The shortcut can’t be used: set another with \(unwindowCliName) shortcut KEYS.\n".utf8)) }
+            if a["accessibility"] != true { FileHandle.standardError.write(Data((accessibilityHint + "\n").utf8)) }
+        }
+        exit(0)
     case "stop":
         guard tail.isEmpty else { wmFail(usage) }
         wmOthers().forEach { $0.terminate() }
@@ -352,7 +365,7 @@ private let accessibilityHint = "The yellow button needs Accessibility: System S
                 if json {
                     wmJSON(["hiddenApps": r.hiddenApps, "fullScreenWindows": r.fullScreenWindows, "leftFullScreen": r.leftFullScreen,
                             "finderWindows": r.finderWindows, "accessibility": r.accessibility, "milliseconds": r.milliseconds,
-                            "windowsLeft": left, "fullScreenWindowsLeft": fsLeft])
+                            "windowsLeft": left, "fullScreenWindowsLeft": fsLeft], exit: left == 0 && fsLeft == 0 ? 0 : 1)
                 }
                 print("hidden apps: \(r.hiddenApps)")
                 print("full-screen windows: \(r.fullScreenWindows), taken out: \(r.leftFullScreen)\(r.accessibility ? "" : " (no Accessibility)")")
