@@ -23,7 +23,8 @@ let functionKeys: [Int: String] = [
 
 let namedKeys: [Int: String] = [
     kVK_LeftArrow: "←", kVK_RightArrow: "→", kVK_UpArrow: "↑", kVK_DownArrow: "↓", kVK_Home: "↖", kVK_End: "↘",
-    kVK_PageUp: "⇞", kVK_PageDown: "⇟", kVK_ForwardDelete: "⌦", kVK_Delete: "⌫", kVK_Return: "↩", kVK_Tab: "⇥", kVK_Space: "Space", kVK_Escape: "Esc"]
+    kVK_PageUp: "⇞", kVK_PageDown: "⇟", kVK_ForwardDelete: "⌦", kVK_Delete: "⌫", kVK_Return: "↩", kVK_Tab: "⇥", kVK_Space: "Space", kVK_Escape: "Esc",
+    kVK_ANSI_KeypadEnter: "⌤", kVK_ANSI_KeypadClear: "⌧", kVK_Help: "Help"]
 
 let shortcutModifierMask = cmdKey | optionKey | controlKey | shiftKey
 
@@ -56,7 +57,10 @@ private func typed(_ layout: UnsafePointer<UCKeyboardLayout>, _ vk: UInt16) -> S
     var chars = [UniChar](repeating: 0, count: 4)
     guard UCKeyTranslate(layout, vk, UInt16(kUCKeyActionDisplay), 0, UInt32(LMGetKbdType()),
                          OptionBits(kUCKeyTranslateNoDeadKeysBit), &dead, 4, &count, &chars) == noErr, count > 0 else { return nil }
-    return String(utf16CodeUnits: chars, count: count).uppercased()
+    // Keypad Enter and its like give control characters; ß in capitals would be two letters.
+    let c = String(utf16CodeUnits: chars, count: count), up = c.uppercased()
+    if c.unicodeScalars.contains(where: { $0.value < 32 || $0.value == 127 }) { return nil }
+    return up.count == c.count && up.lowercased() == c ? up : c
 }
 
 // The Latin character of a key, whatever layout is on: a shortcut reads ⌘K, not ⌘Л.
@@ -104,7 +108,7 @@ func parseShortcut(_ text: String) -> Shortcut? {
     if let k = functionKeys.first(where: { $0.value.lowercased() == low })?.key { return Shortcut(key: k, mods: mods) }
     if let k = namedKeys.first(where: { $0.value == rest })?.key { return Shortcut(key: k, mods: mods) }
     guard rest.count == 1, let layout = asciiLayout() else { return nil }
-    let want = rest.uppercased()
+    let up = rest.uppercased(), want = up.count == rest.count && up.lowercased() == rest.lowercased() ? up : rest
     // The key that types this character in the ASCII-capable layout, as keyName shows it.
     for vk in 0...0x7F where functionKeys[vk] == nil && namedKeys[vk] == nil {
         if typed(layout, UInt16(vk)) == want { return Shortcut(key: vk, mods: mods) }
