@@ -260,6 +260,7 @@ private let accessibilityHint = "The yellow button needs Accessibility: System S
         exit(0)
     case "login":
         guard tail.count == 1, let on = ["on": true, "off": false][tail[0]] else { wmFail(usage) }
+        let wasRunning = wmRunning()
         do {
             if on {
                 if wmLogin.status == .requiresApproval {
@@ -273,11 +274,10 @@ private let accessibilityHint = "The yellow button needs Accessibility: System S
                     guard wmWait(10, { !wmRunning() }) else { wmFail("\("Unwindow") did not quit; Open at Login left off.") }
                 }
                 try wmLogin.register()
-            } else if wmLogin.status != .notRegistered {
+            } else if wmLogin.status == .enabled || wmLogin.status == .requiresApproval {
                 // Removing the job makes launchd kill the copy it runs at once, by signal, with no quit path (measured on
                 // HoldQ 2026-12-09). Open at Login off asks for no quit, so a running copy is quit cleanly first, as
                 // `stop` does, and started again after, unwatched as any start with Open at Login off.
-                let wasRunning = wmRunning()
                 if wasRunning {
                     wmOthers().forEach { $0.terminate() }
                     guard wmWait(10, { !wmRunning() }) else { wmFail("\("Unwindow") did not quit; Open at Login left on.") }
@@ -286,9 +286,14 @@ private let accessibilityHint = "The yellow button needs Accessibility: System S
                 if wasRunning { wmOpen() }
             }
         } catch {
+            if wasRunning && !wmRunning() { wmOpen() }   // quit above for the change that did not come
             wmFail("Open at Login could not be turned \(on ? "on" : "off"): \(error.localizedDescription)")
         }
         let now = wmLogin.status == .enabled
+        if on && wmLogin.status == .requiresApproval {
+            if wasRunning && !wmRunning() { wmOpen() }
+            wmFail("Open at Login waits for approval: System Settings > General > Login Items & Extensions, turn Unwindow on.")
+        }
         guard now == on else { wmFail("Open at Login is still \(now ? "on" : "off").") }
         print("openAtLogin: \(on ? "yes" : "no")"); exit(0)
     case "start":
@@ -338,7 +343,7 @@ private let accessibilityHint = "The yellow button needs Accessibility: System S
 @MainActor private func wmClear(_ json: Bool) -> Never {
     let app = NSApplication.shared
     app.setActivationPolicy(.accessory)
-    DispatchQueue.main.async {
+    onMain {
         Clear.run(prompt: false) { r in
             // Hiding is asynchronous on the window server's side: the count is taken a moment later, off the main
             // thread (both lists wait for the window server).
