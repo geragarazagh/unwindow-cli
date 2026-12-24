@@ -37,7 +37,7 @@ goes into both. Plain Swift + AppKit + Carbon `RegisterEventHotKey`. No Xcode pr
 ## Invariants
 
 - **Permissions**: the shortcut needs none. Accessibility (Apple's prompt, asked when `yellow-button` sets modifiers
-  without it, once, at the first press that needs it) runs the yellow-button tap, takes full-screen windows out of full screen and presses
+  without it, once, at the first press that needs it) runs the yellow-button tap, takes full-screen windows out of full screen, asks the apps in view for their window lists (`Reach`) and presses
   Finder's Minimize All; without it everything else is still hidden. Automation (Finder) only as the fallback for
   Finder's windows; the `com.apple.security.automation.apple-events` entitlement is added by `./build`.
 - **No window, ever**: no NSWindow/NSAlert code; with no command it just runs in the background; unknown `--flags` exit 1.
