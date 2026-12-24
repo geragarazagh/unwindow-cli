@@ -2,7 +2,7 @@
 
 Unwindow with no window: one shortcut (⌃⌥Esc by default), or a modifier-click (⌃⇧ by default) on any window's yellow
 minimise button, hides every app on every Space, takes full-screen windows out of full screen and leaves only the
-desktop; apps come back by a Dock click or ⌘Tab. Every setting is an `unwindow-cli` command and Sparkle updates install
+desktop; the shortcut pressed again there brings them back, a Dock click or ⌘Tab one app. Every setting is an `unwindow-cli` command and Sparkle updates install
 silently. The windowed Unwindow is a separate repo (geragarazagh/unwindow); this one is a copy of its source with the
 window cut out: `main.swift`'s `Clear`/`FullScreen`/Finder code and `yellow.swift` are the same code, and a fix there
 goes into both. Plain Swift + AppKit + Carbon `RegisterEventHotKey`. No Xcode project; `./build` compiles directly with
@@ -13,6 +13,7 @@ goes into both. Plain Swift + AppKit + Carbon `RegisterEventHotKey`. No Xcode pr
 - `main.swift` — `Clear.run` (one press), `FullScreen` (the undocumented calls, looked up with `dlsym`), Finder's windows
   minimized (Minimize All through Accessibility, else AppleScript), the `App` delegate: registers the shortcut, starts
   the yellow-button tap and the updater, answers `unwindow-cli`'s state/reload requests (a distributed notification).
+- `back.swift` — what a press on a bare desktop brings back: the decision and its memory, over plain numbers (no AppKit). `main.swift` keeps it in the settings (`cleared`): it outlives a restart and is shared with `unwindow-cli clear`.
 - `hotkey.swift` — the shortcut as the windowed `window.swift` keeps it (`key`/`mods` in UserDefaults, validated on
   load), its title, the parser for typed shortcuts (`⌃⌥Esc`, `ctrl+opt+esc`), the macOS-conflict check, Carbon hot key.
 - `yellow.swift` — the yellow-button click: an active `CGEventTap` on the mouse on its own thread, Accessibility

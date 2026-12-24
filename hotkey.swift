@@ -127,7 +127,9 @@ func takenByMacOS(_ s: Shortcut) -> Bool {
 }
 
 // Shortcuts every app has: taken, they would clear the screen where a copy or a quit was meant.
+// With one modifier alone nearly every key is somebody's (⌘R, ⌘←, ⌃C in a terminal, ⌥2 a character), but for the function keys.
 func usedByApps(_ s: Shortcut) -> Bool {
+    if [cmdKey, optionKey, controlKey].contains(s.mods) && functionKeys[s.key] == nil { return true }
     guard s.mods == cmdKey || s.mods == cmdKey | shiftKey else { return false }
     return s.key == kVK_Return || "CVXZASQWNOPFTHM,`".contains(keyName(s.key))   // by the letter in the Latin layout, as on Dvorak or AZERTY
 }

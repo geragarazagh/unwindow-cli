@@ -206,7 +206,7 @@ private let accessibilityHint = "The yellow button needs Accessibility: System S
     """
     let guiFlags: Set<String> = ["--login", "--background"]
     guard let cmd = rest.first else {
-        if named { print(usage); exit(0) }
+        if named || isatty(STDIN_FILENO) != 0 { print(usage); exit(0) }   // the binary of a downloaded image, run in a terminal: no app starts there
         return false
     }
     let tail = Array(rest.dropFirst())
@@ -262,6 +262,10 @@ private let accessibilityHint = "The yellow button needs Accessibility: System S
         d.set(m, forKey: "clickMods")
         let a = wmAsk("yellow")
         print("yellowButton: \(wmClickTitle(m))")
+        if a == nil {
+            FileHandle.standardError.write(Data((wmRunning() ? "Saved, but Unwindow did not answer: \(unwindowCliName) stop, then start.\n"
+                                                 : "Saved; Unwindow is not running: \(unwindowCliName) start\n").utf8))
+        }
         if m != 0, let a, a["accessibility"] != true { FileHandle.standardError.write(Data((accessibilityHint + "\n").utf8)) }
         exit(0)
     case "login":
@@ -309,6 +313,7 @@ private let accessibilityHint = "The yellow button needs Accessibility: System S
         print("running: yes")
         // There is no window to show them: the keys to press, and what is still missing.
         print("shortcut: \(shortcutTitle(loadShortcut(from: wmDefaults)))")
+        print("openAtLogin: \(wmLogin.status == .enabled ? "yes" : "no")")
         if let a = wmAsk("state") {
             if a["accessibility"] != true {
                 let hint = YellowButton.loadMods(from: wmDefaults) == 0 ? accessibilityHint.replacingOccurrences(of: "The yellow button needs", with: "Full-screen windows need") : accessibilityHint
@@ -340,17 +345,19 @@ private let accessibilityHint = "The yellow button needs Accessibility: System S
     let shortcut = shortcutTitle(loadShortcut(from: d))
     let click = wmClickTitle(YellowButton.loadMods(from: d))
     let login = wmLogin.status == .enabled
-    // Accessibility is the app's own grant, so only the running app can tell; not running, it is unknown.
-    let accessibility = wmAsk("state")?["accessibility"]
+    // Only the running app can tell: Accessibility is its own grant, and the keys and the click are held by it.
+    let state = wmAsk("state")
+    let accessibility = state?["accessibility"], hears = state?["hotKey"], button = click == "off" ? false : state?["yellowButtonActive"]
     if json {
         wmJSON(["version": wmVersion, "running": running, "shortcut": shortcut, "yellowButton": click,
-                "accessibility": accessibility.map { $0 as Any } ?? NSNull(), "openAtLogin": login])
+                "accessibility": accessibility.map { $0 as Any } ?? NSNull(), "openAtLogin": login,
+                "shortcutActive": hears.map { $0 as Any } ?? NSNull(), "yellowButtonActive": button.map { $0 as Any } ?? NSNull()])
     }
     print("version: \(wmVersion)")
     print("running: \(running ? "yes" : "no")")
-    print("shortcut: \(shortcut)")
-    print("yellowButton: \(click)")
-    print("accessibility: \(accessibility.map { $0 ? "yes" : "no" } ?? "unknown (not running)")")
+    print("shortcut: \(shortcut)\(hears == false ? " (macOS refused it: set another)" : "")")
+    print("yellowButton: \(click)\(button == false && click != "off" ? " (not heard: it needs Accessibility)" : "")")
+    print("accessibility: \(accessibility.map { $0 ? "yes" : "no" } ?? (running ? "unknown (Unwindow did not answer)" : "unknown (not running)"))")
     print("openAtLogin: \(login ? "yes" : "no")")
     exit(0)
 }
@@ -360,7 +367,7 @@ private let accessibilityHint = "The yellow button needs Accessibility: System S
     let app = NSApplication.shared
     app.setActivationPolicy(.accessory)
     onMain {
-        Clear.run(prompt: false) { r in
+        Clear.run(prompt: false, mayReturn: false) { r in
             // Hiding is asynchronous on the window server's side: the count is taken a moment later, off the main
             // thread (both lists wait for the window server).
             DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + 0.5) {
