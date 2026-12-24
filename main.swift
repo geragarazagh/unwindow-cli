@@ -125,7 +125,8 @@ enum FullScreen {
         return getWid?(el, &wid) == .success ? wid : nil
     }
 
-    // Calls `act` with each of these windows of the app, on whatever Space; false when the time ran out.
+    // Calls `act` with each of these windows of the app, on whatever Space; false when the time ran out or the app was too
+    // busy to answer: a window not found then may still be there.
     @discardableResult static func find(pid: pid_t, windows: [UInt32], _ act: (AXUIElement) -> Void) -> Bool {
         guard let makeEl, let getWid else { return true }
         var left = Set(windows)
@@ -133,6 +134,7 @@ enum FullScreen {
         // limit, and the press (`busy`) with it: every lookup is limited to 0.25 s and the whole scan to 3 s (a normal
         // scan takes 0.6 s at worst). Found by the security pass before 0.1 (2026-12-04).
         let deadline = CACurrentMediaTime() + 3
+        var sure = true
         for eid in UInt64(0)..<0x7fff where !left.isEmpty {
             if CACurrentMediaTime() > deadline { return false }
             var d = Data(count: 20)
@@ -145,14 +147,16 @@ enum FullScreen {
             guard let el = makeEl(d as CFData)?.takeRetainedValue() else { continue }
             AXUIElementSetMessagingTimeout(el, 0.25)
             var role: CFTypeRef?
-            guard AXUIElementCopyAttributeValue(el, kAXRoleAttribute as CFString, &role) == .success,
-                  (role as? String) == "AXWindow" else { continue }
+            let said = AXUIElementCopyAttributeValue(el, kAXRoleAttribute as CFString, &role)
+            if said == .cannotComplete { sure = false }
+            guard said == .success, (role as? String) == "AXWindow" else { continue }
             var wid: UInt32 = 0
-            guard getWid(el, &wid) == .success, left.contains(wid) else { continue }
+            guard getWid(el, &wid) == .success else { sure = false; continue }
+            guard left.contains(wid) else { continue }
             left.remove(wid)
             act(el)
         }
-        return true
+        return sure
     }
 }
 
@@ -395,7 +399,8 @@ enum FullScreen {
     // like the full-screen ones and minimized one by one, unseen. The list of windows tells whether there may be any: Finder's
     // minimized ones and its own helpers (30 and 64 pt high) stand in it too, so what a search has shown to be none is not searched for again.
     nonisolated(unsafe) static var noWindows: Set<UInt32> = []   // touched by one press at a time (finderRunning)
-    nonisolated static func minimizeElsewhere(_ pid: pid_t) {
+    // True when it minimized any.
+    nonisolated static func minimizeElsewhere(_ pid: pid_t) -> Bool {
         let list = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
         let app = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(app, 1)
@@ -407,33 +412,42 @@ enum FullScreen {
                   (w[kCGWindowAlpha as String] as? Double ?? 0) > 0, (w[kCGWindowBounds as String] as? [String: Double])?["Height"] ?? 0 > 70, let id = (w[kCGWindowNumber as String] as? Int).flatMap(UInt32.init(exactly:)) else { return nil }
             return here.contains(id) || noWindows.contains(id) ? nil : id
         }
-        if maybe.isEmpty { return }
-        var found = Set<UInt32>()
+        if maybe.isEmpty { return false }
+        var found = Set<UInt32>(), any = false
         let whole = FullScreen.find(pid: pid, windows: maybe) { el in
             guard let id = FullScreen.id(el) else { return }
             found.insert(id)
             var v: CFTypeRef?
             // Minimized already: not this press's.
             guard AXUIElementCopyAttributeValue(el, kAXMinimizedAttribute as CFString, &v) == .success, (v as? Bool) == false else { return }
-            AXUIElementSetAttributeValue(el, kAXMinimizedAttribute as CFString, kCFBooleanTrue)
+            let set = AXUIElementSetAttributeValue(el, kAXMinimizedAttribute as CFString, kCFBooleanTrue)
+            if set == .success || set == .cannotComplete { any = true }
         }
         if whole { noWindows.formUnion(Set(maybe).subtracting(found)) }
+        return any
     }
 
-    // `then` gets whether Finder had windows on screen and they were minimized.
+    // `then` gets whether Finder had windows, here or on another desktop, and they were minimized.
     static func minimizeFinder(mayAsk: Bool, then: @escaping @MainActor (Bool) -> Void) {
         windowOwners { owners in
             let finder = NSWorkspace.shared.runningApplications.first { $0.bundleIdentifier == "com.apple.finder" }
-            guard let f = finder, !finderRunning else { then(false); return }
+            guard let f = finder else { then(false); return }
+            // The press before this one is still at Finder's windows: one opened since would stay, so its end is waited for.
+            if finderRunning {
+                guard AXIsProcessTrusted() else { then(false); return }
+                let gen = settleGeneration
+                onMain(after: 0.1) { if settleGeneration == gen { minimizeFinder(mayAsk: mayAsk, then: then) } }
+                return
+            }
             let pid = f.processIdentifier, here = owners.contains(pid)
             if AXIsProcessTrusted() {
                 finderRunning = true
                 DispatchQueue.global(qos: .userInitiated).async {
                     let result = here ? minimizeAllFinder(pid) : .some
-                    minimizeElsewhere(pid)
+                    let elsewhere = minimizeElsewhere(pid)
                     onMain {
                         finderRunning = false
-                        if result == .failed { minimizeFinderByScript(pid, then: then) } else { then(result == .gone) }
+                        if result == .failed { minimizeFinderByScript(pid, then: then) } else { then(here ? result == .gone : elsewhere) }
                     }
                 }
                 return
