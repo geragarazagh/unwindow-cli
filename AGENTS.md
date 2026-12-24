@@ -10,7 +10,8 @@ goes into both. Plain Swift + AppKit + Carbon `RegisterEventHotKey`. No Xcode pr
 
 ## Architecture
 
-- `main.swift` — `Clear.run` (one press), `FullScreen` (the undocumented calls, looked up with `dlsym`), Finder's windows
+- `main.swift` — `Clear.run` (one press), `FullScreen` (the undocumented calls, looked up with `dlsym`), `Reach` (asks the windows in view for their
+  element ids, without which a full-screen window cannot be found from another Space), Finder's windows
   minimized (Minimize All through Accessibility, else AppleScript), the `App` delegate: registers the shortcut, starts
   the yellow-button tap and the updater, answers `unwindow-cli`'s state/reload requests (a distributed notification).
 - `hotkey.swift` — the shortcut as the windowed `window.swift` keeps it (`key`/`mods` in UserDefaults, validated on
