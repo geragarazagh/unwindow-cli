@@ -95,7 +95,7 @@ extension URLSessionConfiguration {
 
     // Not in the middle of a press: Finder's windows would stay.
     private func whenIdle(_ install: @escaping () -> Void) {
-        if Clear.running || Clear.finderRunning { onMain(after: 0.5) { self.whenIdle(install) } } else { install() }
+        if Clear.atWork { onMain(after: 0.5) { self.whenIdle(install) } } else { install() }
     }
 
     // MARK: SPUUserDriver: no interface
