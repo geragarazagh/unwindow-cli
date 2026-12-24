@@ -309,7 +309,7 @@ private let accessibilityHint = "The yellow button needs Accessibility: System S
     case "start":
         guard tail.isEmpty else { wmFail(usage) }
         if !wmRunning() && !(wmLogin.status == .enabled && wmKickstart()) { wmOpen() }
-        guard wmWait(10, wmRunning) else { wmFail("Unwindow did not start.") }
+        guard wmWait(10, wmRunning) else { wmFail("Unwindow did not start." + (wmLogin.status == .enabled ? " Its login job may be stuck: \(unwindowCliName) login off, then login on." : "")) }
         print("running: yes")
         // There is no window to show them: the keys to press, and what is still missing.
         print("shortcut: \(shortcutTitle(loadShortcut(from: wmDefaults)))")
