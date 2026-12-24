@@ -7,7 +7,7 @@ compatibility: "Apple silicon Mac with Unwindow's CLI edition installed (brew in
 
 # Unwindow (CLI edition)
 
-Unwindow hides every app on every Space, takes full-screen windows out of full screen and leaves only the desktop: on its shortcut (⌃⌥Esc by default) or a click on any window's yellow minimise button while holding modifiers (⌃⇧ by default). The same shortcut on the bare desktop brings back what the last press hid (after `clear` too); one app alone returns by a Dock click or ⌘Tab. The CLI edition has no window: every setting is an `unwindow-cli` command, and updates install themselves silently. The system shows it as «Unwindow» with its icon (Login Items, Activity Monitor). The windowed Unwindow (`brew install geragarazagh/tap/unwindow`) is the same app with a settings window; only one of the two is installed at a time.
+Unwindow hides every app on every Space, takes full-screen windows out of full screen and leaves only the desktop: on its shortcut (⌃⌥Esc by default) or a click on any window's yellow minimise button while holding modifiers (⌃⇧ by default). Apps come back by a Dock click or ⌘Tab, not by Unwindow. The CLI edition has no window: every setting is an `unwindow-cli` command, and updates install themselves silently. The system shows it as «Unwindow» with its icon (Login Items, Activity Monitor). The windowed Unwindow (`brew install geragarazagh/tap/unwindow`) is the same app with a settings window; only one of the two is installed at a time.
 
 ## Locate the CLI
 
